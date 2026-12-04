@@ -27,6 +27,8 @@ fi
 rsync -a --delete \
   --exclude '.git' \
   --exclude '.DS_Store' \
+  --exclude '.lanhu-state.json' \
+  --exclude '.lanhu-state*.json' \
   --exclude 'README.md' \
   --exclude '.gitignore' \
   --exclude 'publish.sh' \

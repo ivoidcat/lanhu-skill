@@ -5,6 +5,51 @@ description: 蓝湖设计图定位、透明切图与 UI 实现数据导出。用
 
 # 蓝湖设计数据与切图
 
+## 2026-12-04 环境选择：先判断有没有 ZCode 内置浏览器
+
+脚本本身只依赖一个 `tab` 对象。这个 `tab` 有两种来源，先判断再往下走：
+
+1. **ZCode 环境**：有 `mcp__node_repl__js` 且内置浏览器已登录蓝湖 → 按下文「执行顺序」直接跑，无需额外准备。
+2. **非 ZCode 环境**（本机 Claude Code / Codex / 任意终端）：用 `scripts/lanhu_driver.mjs` 自建 `tab`。它负责起浏览器、注入登录态、并返回同样接口的 `tab`。
+
+非 ZCode 的用法：
+
+```bash
+# 体检：浏览器、ImageMagick、登录态一次看完
+node ~/.agents/skills/lanhu/scripts/lanhu_driver.mjs check
+
+# 还没有登录态时：打开有头浏览器让用户登录，成功后自动保存
+node ~/.agents/skills/lanhu/scripts/lanhu_driver.mjs login
+
+# 已有设计图链接时：批量导出到 ~/Downloads/lanhu_profile
+node ~/.agents/skills/lanhu/scripts/lanhu_driver.mjs export "<detailDetach 链接>"
+```
+
+在代码里需要自己控制流程时：
+
+```js
+const { createTab } = await import("file://" + process.env.HOME + "/.agents/skills/lanhu/scripts/lanhu_driver.mjs");
+const { tab, close } = await createTab();          // 默认无头；登录时用 { headed: true }
+const exporter = await import("file://" + process.env.HOME + "/.agents/skills/lanhu/scripts/lanhu_export.mjs");
+// ... 之后与 ZCode 环境完全一致，nav / exportPages / exportSector 都可用
+await close();
+```
+
+### 缺少依赖时怎么处理
+
+- **找不到 Chromium / Chrome**：`createTab` 直接抛错并给出安装提示。原样转告用户，等他确认后再装：
+  - 已有 playwright-cli：`playwright-cli install-browser chromium`
+  - 用 npx：`npx playwright install chromium`
+  - 或安装 Google Chrome 桌面版（playwright 会直接驱动系统 Chrome）
+- **找不到 ImageMagick**：切图缩放和预览图会失败。提示用户 `brew install imagemagick`。
+- **未登录 / 登录过期**：`createTab` 提示「未登录蓝湖账号，或登录态已过期」，无头模式会自动转有头并等用户登录（限时 5 分钟），成功后把登录态写入 `.lanhu-state.json`。非交互场景（`{ allowLogin: false }`）则抛错，需转告用户运行 `login` 命令。
+
+### 登录态从哪里来
+
+按优先级：`LANHU_STATE` 环境变量 → 技能目录 `.lanhu-state.json` → ZCode 内置浏览器分区里的蓝湖 cookie（`~/Library/Application Support/ZCode/session/Partitions/zcode-embedded-browser/Cookies`，该库是明文存储）。第一次成功读取后会自动落盘到 `.lanhu-state.json`，之后不再依赖 ZCode。
+
+注意：`.lanhu-state.json` 含有蓝湖登录凭证，属于敏感文件，不要提交、不要外传。
+
 ## 2026-11-07 执行顺序
 
 1. 识别输入。带 `image_id` 的设计图链接直接使用 `exportDesigns`；只有项目链接或名称时，读 [导航参考](references/navigation.md) 定位。多个目标页面放在同一次批量调用中。

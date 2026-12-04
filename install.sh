@@ -17,6 +17,8 @@ rsync -a \
   --exclude '.git' \
   --exclude 'README.md' \
   --exclude '.gitignore' \
+  --exclude '.lanhu-state.json' \
+  --exclude '.lanhu-state*.json' \
   --exclude 'publish.sh' \
   --exclude 'install.sh' \
   "$SRC/" "$DST/"
